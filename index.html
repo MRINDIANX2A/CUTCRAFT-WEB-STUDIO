@@ -186,6 +186,12 @@
             </div>
             <input id="lineSpacingSlider" type="range" min="0.9" max="2.0" step="0.1" value="1.2" class="w-full accent-indigo-600" />
           </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px] font-semibold text-slate-600">
+              <span>Text Duration (Clip par kitni der dikhe)</span><span id="textDurationVal">4.0s</span>
+            </div>
+            <input id="textDurationSlider" type="range" min="0.5" max="10.0" step="0.5" value="4.0" class="w-full accent-indigo-600" />
+          </div>
           <div class="pt-2 border-t border-slate-200 space-y-2">
             <div class="flex items-center justify-between">
               <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">🇮🇳 AI Hindi Voice (TTS)</h3>
@@ -295,8 +301,15 @@
 
       <!-- Timeline Track Strip -->
       <div class="h-36 bg-white border-t border-slate-200 p-3 overflow-x-auto shrink-0">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Multi-Track Timeline</span>
+        <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
+          <div class="flex items-center gap-3 flex-wrap">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Multi-Track Timeline</span>
+            <div class="flex items-center gap-2 bg-slate-100 px-2.5 py-1 rounded-lg">
+              <span class="text-[10px] font-bold text-slate-600">Clip Duration:</span>
+              <input id="clipDurationSlider" type="range" min="1.0" max="15.0" step="0.5" value="4.0" class="w-24 sm:w-32 accent-indigo-600" />
+              <span id="clipDurationVal" class="text-[11px] font-mono font-bold text-indigo-700 w-9">4.0s</span>
+            </div>
+          </div>
           <button id="deleteSelectedBtn" class="text-[11px] font-bold text-rose-600 hover:underline">Delete Selected</button>
         </div>
         <div id="timelineTracks" class="flex gap-2 min-w-max pb-2"></div>
@@ -460,9 +473,9 @@
       user: { name: 'Guest Editor', handle: '@guest', plan: 'FREE TIER', credits: 50 },
       creditRequests: [],
       clips: [
-        { id: 1, title: 'Intro Scene', bg: 'neon', duration: 4.0, text: 'CUT CRAFT\nSTUDIO', speed: 1.0 },
-        { id: 2, title: 'Main Clip', bg: 'sunset', duration: 4.0, text: '4K ULTRA HD\nEDITOR', speed: 1.0 },
-        { id: 3, title: 'Outro', bg: 'mint', duration: 4.5, text: 'SUBSCRIBE\nMR.INDIAN X2A', speed: 1.0 }
+        { id: 1, title: 'Intro Scene', bg: 'neon', duration: 4.0, text: 'CUT CRAFT\nSTUDIO', textDuration: 4.0, speed: 1.0 },
+        { id: 2, title: 'Main Clip', bg: 'sunset', duration: 4.0, text: '4K ULTRA HD\nEDITOR', textDuration: 4.0, speed: 1.0 },
+        { id: 3, title: 'Outro', bg: 'mint', duration: 4.5, text: 'SUBSCRIBE\nMR.INDIAN X2A', textDuration: 4.5, speed: 1.0 }
       ],
       selectedClipId: 1,
       currentTime: 0,
@@ -541,6 +554,18 @@
           state.selectedClipId = clip.id;
           const txtInput = document.getElementById('captionTextInput');
           if (txtInput) txtInput.value = clip.text || '';
+          const tdSlider = document.getElementById('textDurationSlider');
+          const tdVal = document.getElementById('textDurationVal');
+          const dur = Math.min(clip.duration, clip.textDuration ?? clip.duration);
+          if (tdSlider) {
+            tdSlider.max = clip.duration.toFixed(1);
+            tdSlider.value = dur.toFixed(1);
+          }
+          if (tdVal) tdVal.textContent = `${dur.toFixed(1)}s`;
+          const cdSlider = document.getElementById('clipDurationSlider');
+          const cdVal = document.getElementById('clipDurationVal');
+          if (cdSlider) cdSlider.value = clip.duration.toFixed(1);
+          if (cdVal) cdVal.textContent = `${clip.duration.toFixed(1)}s`;
           renderTimeline();
           renderFrame(state.currentTime);
         });
@@ -556,12 +581,14 @@
       const h = canvas.height;
       ctx.save();
 
-      // Determine active clip
+      // Determine active clip and time elapsed inside that clip
       let acc = 0;
       let active = state.clips[0];
+      let clipLocalTime = 0;
       for (const c of state.clips) {
         if (timeSec >= acc && timeSec < acc + c.duration) {
           active = c;
+          clipLocalTime = timeSec - acc;
           break;
         }
         acc += c.duration;
@@ -596,9 +623,9 @@
         ctx.fillRect(0, 0, w, h * 0.1);
         ctx.fillRect(0, h * 0.9, w, h * 0.1);
       }
-
-      // Multi-line caption text
-      if (active?.text) {
+      // Multi-line caption text (respects per-clip textDuration)
+      const activeTextDuration = active?.textDuration ?? active?.duration ?? 4.0;
+      if (active?.text && clipLocalTime <= activeTextDuration) {
         const lines = active.text.split('\n');
         const fontSize = Math.round(Math.min(w, h) * 0.085);
         const lineHeight = fontSize * state.lineSpacing;
@@ -846,252 +873,55 @@
       renderFrame(state.currentTime);
     });
 
-    // AI Hindi Voice (TTS)
-    document.getElementById('fillHindiScriptBtn')?.addEventListener('click', () => {
-      document.getElementById('captionTextInput').value = 'नमस्ते दोस्तों! कटक्राफ्ट स्टूडियो में आपका स्वागत है।';
-    });
-
-    document.getElementById('ttsSpeedSlider')?.addEventListener('input', (e) => {
-      document.getElementById('ttsSpeedVal').textContent = `${parseFloat(e.target.value).toFixed(1)}x`;
-    });
-
-    document.getElementById('previewHindiVoiceBtn')?.addEventListener('click', () => {
-      const text = document.getElementById('captionTextInput').value.trim() || 'नमस्ते दोस्तों!';
-      if (!('speechSynthesis' in window)) return showToast('Speech not supported in this browser.');
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text.replace(/\n/g, ' '));
-      utter.lang = 'hi-IN';
-      utter.rate = parseFloat(document.getElementById('ttsSpeedSlider')?.value || '1.0');
-      window.speechSynthesis.speak(utter);
-      showToast('Speaking AI Hindi Voice...');
-    });
-
-    // SFX Synth Pads
-    document.querySelectorAll('.sfx-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        try {
-          const ac = new (window.AudioContext || window.webkitAudioContext)();
-          const osc = ac.createOscillator();
-          const gain = ac.createGain();
-          osc.connect(gain);
-          gain.connect(ac.destination);
-          const sfx = btn.dataset.sfx;
-          osc.frequency.setValueAtTime(sfx === 'bass' ? 90 : sfx === 'ding' ? 880 : sfx === 'pop' ? 520 : 280, ac.currentTime);
-          osc.frequency.exponentialRampToValueAtTime(sfx === 'bass' ? 40 : 120, ac.currentTime + 0.25);
-          gain.gain.setValueAtTime(0.25, ac.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.01, ac.currentTime + 0.28);
-          osc.start();
-          osc.stop(ac.currentTime + 0.3);
-        } catch {}
-        showToast(`Played SFX: ${btn.textContent.trim()}`);
-      });
-    });
-
-    // LUTs, Brightness, Contrast & Masks
-    document.querySelectorAll('.lut-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.lut = btn.dataset.lut;
-        document.querySelectorAll('.lut-btn').forEach(b => b.className = 'lut-btn p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold');
-        btn.className = 'lut-btn p-2 rounded-xl border border-indigo-400 bg-indigo-50 text-xs font-bold';
+    document.getElementById('textDurationSlider')?.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      const clip = state.clips.find(c => c.id === state.selectedClipId);
+      if (clip) {
+        clip.textDuration = Math.min(val, clip.duration);
+        document.getElementById('textDurationVal').textContent = `${clip.textDuration.toFixed(1)}s`;
         renderFrame(state.currentTime);
-      });
-    });
-
-    document.getElementById('brightnessSlider')?.addEventListener('input', (e) => {
-      state.brightness = e.target.value;
-      document.getElementById('brightnessVal').textContent = `${state.brightness}%`;
-      renderFrame(state.currentTime);
-    });
-
-    document.getElementById('contrastSlider')?.addEventListener('input', (e) => {
-      state.contrast = e.target.value;
-      document.getElementById('contrastVal').textContent = `${state.contrast}%`;
-      renderFrame(state.currentTime);
-    });
-
-    document.querySelectorAll('.mask-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.mask = btn.dataset.mask;
-        document.querySelectorAll('.mask-btn').forEach(b => b.className = 'mask-btn p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold');
-        btn.className = 'mask-btn p-2 rounded-xl border border-indigo-400 bg-indigo-50 text-xs font-bold';
-        renderFrame(state.currentTime);
-      });
-    });
-
-    document.querySelectorAll('.sticker-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const clip = state.clips.find(c => c.id === state.selectedClipId);
-        if (clip) {
-          clip.text = `${clip.text}\n${btn.dataset.sticker}`.trim();
-          document.getElementById('captionTextInput').value = clip.text;
-          renderFrame(state.currentTime);
-          showToast(`Added ${btn.dataset.sticker}!`);
-        }
-      });
-    });
-
-    // Aspect Ratio Buttons
-    document.querySelectorAll('.ratio-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const ratio = btn.dataset.ratio;
-        document.querySelectorAll('.ratio-btn').forEach(b => b.className = 'ratio-btn px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-bold');
-        btn.className = 'ratio-btn px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold';
-        if (ratio === '9:16') { canvas.width = 720; canvas.height = 1280; }
-        else if (ratio === '1:1') { canvas.width = 1080; canvas.height = 1080; }
-        else { canvas.width = 1280; canvas.height = 720; }
-        document.getElementById('canvasResLabel').textContent = `${canvas.width} × ${canvas.height}`;
-        renderFrame(state.currentTime);
-      });
-    });
-
-    // Playback, Split & Delete
-    document.getElementById('playPauseBtn')?.addEventListener('click', () => {
-      state.isPlaying = !state.isPlaying;
-      document.getElementById('playPauseBtn').textContent = state.isPlaying ? '⏸ Pause' : '▶ Play';
-    });
-
-    document.getElementById('rewindBtn')?.addEventListener('click', () => {
-      state.currentTime = 0;
-      document.getElementById('currentTimeLabel').textContent = formatTime(0);
-      renderFrame(0);
-    });
-
-    document.getElementById('splitClipBtn')?.addEventListener('click', () => {
-      const idx = state.clips.findIndex(c => c.id === state.selectedClipId);
-      if (idx === -1) return;
-      const orig = state.clips[idx];
-      const half = Math.max(1.0, orig.duration / 2);
-      orig.duration = half;
-      const part2 = { ...orig, id: Date.now(), title: `${orig.title} (2)`, duration: half };
-      state.clips.splice(idx + 1, 0, part2);
-      renderTimeline();
-      showToast('Clip split into 2 parts!');
-    });
-
-    document.getElementById('deleteSelectedBtn')?.addEventListener('click', () => {
-      if (state.clips.length <= 1) return showToast('Kam se kam 1 clip rehna chahiye.');
-      state.clips = state.clips.filter(c => c.id !== state.selectedClipId);
-      state.selectedClipId = state.clips[0].id;
-      renderTimeline();
-      renderFrame(state.currentTime);
-      showToast('Selected clip deleted.');
-    });
-
-    // Account Menu & Gmail Login / Sign Up
-    function setAuthMode(mode) {
-      authMode = mode;
-      const isSignup = mode === 'signup';
-      document.getElementById('authNameWrapper').classList.toggle('hidden', !isSignup);
-      document.getElementById('authSubmitBtn').textContent = isSignup ? 'Create Account (+50 Daily Credits)' : 'Login with Gmail';
-      document.getElementById('authErrorMsg').classList.add('hidden');
-      document.getElementById('authTabLogin').className = isSignup
-        ? 'py-1.5 rounded-lg text-slate-600 text-xs font-bold transition'
-        : 'py-1.5 rounded-lg bg-white text-indigo-700 shadow-sm text-xs font-bold transition';
-      document.getElementById('authTabSignup').className = isSignup
-        ? 'py-1.5 rounded-lg bg-white text-indigo-700 shadow-sm text-xs font-bold transition'
-        : 'py-1.5 rounded-lg text-slate-600 text-xs font-bold transition';
-    }
-
-    document.getElementById('authTabLogin')?.addEventListener('click', () => setAuthMode('login'));
-    document.getElementById('authTabSignup')?.addEventListener('click', () => setAuthMode('signup'));
-
-    document.getElementById('accountMenuBtn')?.addEventListener('click', () => document.getElementById('accountDropdown').classList.toggle('hidden'));
-    document.getElementById('dropdownAuthBtn')?.addEventListener('click', () => {
-      document.getElementById('accountDropdown').classList.add('hidden');
-      setAuthMode('login');
-      document.getElementById('authModal').classList.remove('hidden');
-    });
-    document.getElementById('closeAuthModalBtn')?.addEventListener('click', () => document.getElementById('authModal').classList.add('hidden'));
-
-    document.getElementById('authSubmitBtn')?.addEventListener('click', () => {
-      const email = document.getElementById('authEmailInput').value.trim().toLowerCase();
-      const password = document.getElementById('authPasswordInput').value;
-      const name = document.getElementById('authNameInput').value.trim();
-      const errEl = document.getElementById('authErrorMsg');
-
-      if (!email || !email.includes('@')) {
-        errEl.textContent = 'Please enter a valid Gmail ID.';
-        errEl.classList.remove('hidden');
-        return;
-      }
-      if (!password || password.length < 4) {
-        errEl.textContent = 'Password kam se kam 4 characters ka hona chahiye.';
-        errEl.classList.remove('hidden');
-        return;
-      }
-
-      const users = getStoredUsers();
-      if (authMode === 'signup') {
-        if (users.some(u => u.email === email)) {
-          errEl.textContent = 'Yeh Gmail ID pehle se registered hai. Login karein.';
-          errEl.classList.remove('hidden');
-          return;
-        }
-        const newUser = {
-          name: name || email.split('@')[0],
-          email,
-          handle: email,
-          password,
-          plan: 'CREATOR ACCOUNT',
-          credits: 50
-        };
-        users.push(newUser);
-        saveStoredUsers(users);
-        state.user = { name: newUser.name, handle: newUser.handle, plan: newUser.plan, credits: newUser.credits };
-        updateCreditsUI();
-        document.getElementById('authModal').classList.add('hidden');
-        showToast(`Account created! Welcome, ${newUser.name}`);
-      } else {
-        const found = users.find(u => u.email === email && u.password === password);
-        if (!found) {
-          errEl.textContent = 'Gmail ID ya Password galat hai. Naye user Sign Up karein.';
-          errEl.classList.remove('hidden');
-          return;
-        }
-        state.user = { name: found.name, handle: found.handle, plan: found.plan, credits: found.credits };
-        updateCreditsUI();
-        document.getElementById('authModal').classList.add('hidden');
-        showToast(`Welcome back, ${found.name}!`);
       }
     });
 
-    document.getElementById('demoCreatorBtn')?.addEventListener('click', () => {
-      state.user = { name: 'MR.INDIAN X2A', handle: '@mrindianx2a', plan: 'PRO CREATOR', credits: 500 };
-      updateCreditsUI();
-      document.getElementById('authModal').classList.add('hidden');
-      showToast('Signed in as Demo Pro Creator!');
-    });
-    document.getElementById('dropdownSignOutBtn')?.addEventListener('click', () => {
-      state.user = { name: 'Guest Editor', handle: '@guest', plan: 'FREE TIER', credits: 50 };
-      isAdminUnlocked = false;
-      updateCreditsUI();
-      document.getElementById('accountDropdown').classList.add('hidden');
-      showToast('Signed out to Guest.');
-    });
-
-    // Brand Vault
-    document.getElementById('openBrandVaultBtn')?.addEventListener('click', () => document.getElementById('brandVaultModal').classList.remove('hidden'));
-    document.getElementById('dropdownBrandBtn')?.addEventListener('click', () => {
-      document.getElementById('accountDropdown').classList.add('hidden');
-      document.getElementById('brandVaultModal').classList.remove('hidden');
-    });
-    document.getElementById('closeBrandVaultBtn')?.addEventListener('click', () => document.getElementById('brandVaultModal').classList.add('hidden'));
-    document.getElementById('saveBrandVaultBtn')?.addEventListener('click', () => {
-      state.watermark = document.getElementById('brandWatermarkInput').value.trim();
-      state.showWatermark = document.getElementById('showWatermarkToggle').checked;
-      document.getElementById('brandVaultModal').classList.add('hidden');
-      renderFrame(state.currentTime);
-      showToast('Brand Vault saved!');
+    document.getElementById('clipDurationSlider')?.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      const clip = state.clips.find(c => c.id === state.selectedClipId);
+      if (clip) {
+        clip.duration = val;
+        if ((clip.textDuration ?? val) > val) clip.textDuration = val;
+        document.getElementById('clipDurationVal').textContent = `${val.toFixed(1)}s`;
+        const tdSlider = document.getElementById('textDurationSlider');
+        const tdVal = document.getElementById('textDurationVal');
+        if (tdSlider) {
+          tdSlider.max = val.toFixed(1);
+          tdSlider.value = (clip.textDuration ?? val).toFixed(1);
+        }
+        if (tdVal) tdVal.textContent = `${(clip.textDuration ?? val).toFixed(1)}s`;
+        renderTimeline();
+        renderFrame(state.currentTime);
+      }
     });
 
-    // Export Modal & WebM Download
+    // Export Modal & WebM Download (Full Timeline Duration)
     document.getElementById('openExportModalBtn')?.addEventListener('click', () => document.getElementById('exportModal').classList.remove('hidden'));
     document.getElementById('closeExportModalBtn')?.addEventListener('click', () => document.getElementById('exportModal').classList.add('hidden'));
     document.getElementById('startExportBtn')?.addEventListener('click', () => {
+      const exportBtn = document.getElementById('startExportBtn');
       const status = document.getElementById('exportStatusText');
+      const totalDuration = getTotalDuration();
+      const fps = parseInt(document.getElementById('exportFpsSelect')?.value || '30', 10);
+      const resLabel = document.getElementById('exportResSelect')?.value || '2160';
+
       status.classList.remove('hidden');
-      status.textContent = 'Rendering video frames... please wait 3 seconds.';
-      const stream = canvas.captureStream(30);
+      exportBtn.disabled = true;
+      exportBtn.classList.add('opacity-60', 'cursor-not-allowed');
+
+      // Start from beginning of timeline
+      state.currentTime = 0;
+      state.lastFrameTime = performance.now();
+      renderFrame(0);
+
+      const stream = canvas.captureStream(fps);
       const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
       const chunks = [];
       recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
@@ -1100,14 +930,35 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `cutcraft-${document.getElementById('exportResSelect').value}p.webm`;
+        a.download = `cutcraft-${resLabel}p-full.webm`;
         a.click();
-        status.textContent = '✅ Export complete! Download started.';
-        showToast('Video downloaded!');
+        status.textContent = `✅ Full video (${totalDuration.toFixed(1)}s) exported! Download started.`;
+        exportBtn.disabled = false;
+        exportBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+        showToast(`Full ${totalDuration.toFixed(1)}s video downloaded!`);
       };
+
       state.isPlaying = true;
       recorder.start();
-      setTimeout(() => { recorder.stop(); state.isPlaying = false; }, 3000);
+
+      // Live countdown progress until the full timeline finishes
+      const startMs = Date.now();
+      const progressTimer = setInterval(() => {
+        const elapsed = Math.min(totalDuration, (Date.now() - startMs) / 1000);
+        const remaining = Math.max(0, totalDuration - elapsed);
+        status.textContent = `Rendering full video... ${elapsed.toFixed(1)}s / ${totalDuration.toFixed(1)}s (${remaining.toFixed(1)}s left)`;
+        if (elapsed >= totalDuration) {
+          clearInterval(progressTimer);
+        }
+      }, 150);
+
+      setTimeout(() => {
+        clearInterval(progressTimer);
+        state.isPlaying = false;
+        if (recorder.state !== 'inactive') {
+          recorder.stop();
+        }
+      }, Math.ceil(totalDuration * 1000) + 150);
     });
 
     // Init
