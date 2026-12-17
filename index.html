@@ -790,6 +790,148 @@
     // -------------------------------------------------------------------------
     // 5. SIDEBAR TABS, EDITING, PLAYBACK, SCRIPT, TEXT, AI VOICE, FX & MASK
     // -------------------------------------------------------------------------
+    // Brand Vault Modal Listeners
+    document.getElementById('openBrandVaultBtn')?.addEventListener('click', () => {
+      document.getElementById('brandVaultModal')?.classList.remove('hidden');
+    });
+    document.getElementById('dropdownBrandBtn')?.addEventListener('click', () => {
+      document.getElementById('accountDropdown')?.classList.add('hidden');
+      document.getElementById('brandVaultModal')?.classList.remove('hidden');
+    });
+    document.getElementById('closeBrandVaultBtn')?.addEventListener('click', () => {
+      document.getElementById('brandVaultModal')?.classList.add('hidden');
+    });
+    document.getElementById('saveBrandVaultBtn')?.addEventListener('click', () => {
+      state.watermark = document.getElementById('brandWatermarkInput')?.value.trim() || '@MRINDIANX2A';
+      state.showWatermark = document.getElementById('showWatermarkToggle')?.checked ?? true;
+      document.getElementById('brandVaultModal')?.classList.add('hidden');
+      renderFrame(state.currentTime);
+      showToast('Brand Vault settings saved!');
+    });
+
+    // Account Dropdown & Gmail Login / Sign Up Modal Listeners
+    document.getElementById('accountMenuBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.getElementById('accountDropdown')?.classList.toggle('hidden');
+    });
+    document.addEventListener('click', () => {
+      document.getElementById('accountDropdown')?.classList.add('hidden');
+    });
+    document.getElementById('dropdownAuthBtn')?.addEventListener('click', () => {
+      document.getElementById('accountDropdown')?.classList.add('hidden');
+      document.getElementById('authModal')?.classList.remove('hidden');
+      document.getElementById('authErrorMsg')?.classList.add('hidden');
+    });
+    document.getElementById('closeAuthModalBtn')?.addEventListener('click', () => {
+      document.getElementById('authModal')?.classList.add('hidden');
+    });
+    document.getElementById('dropdownSignOutBtn')?.addEventListener('click', () => {
+      state.user = { name: 'Guest Editor', handle: '@guest', plan: 'FREE TIER', credits: 50 };
+      updateCreditsUI();
+      document.getElementById('accountDropdown')?.classList.add('hidden');
+      showToast('Signed out to Guest mode.');
+    });
+
+    document.getElementById('authTabLogin')?.addEventListener('click', () => {
+      authMode = 'login';
+      document.getElementById('authTabLogin').className = 'py-1.5 rounded-lg bg-white text-indigo-700 shadow-sm text-xs font-bold transition';
+      document.getElementById('authTabSignup').className = 'py-1.5 rounded-lg text-slate-600 text-xs font-bold transition';
+      document.getElementById('authNameWrapper')?.classList.add('hidden');
+      document.getElementById('authSubmitBtn').textContent = 'Login with Gmail';
+      document.getElementById('authErrorMsg')?.classList.add('hidden');
+    });
+
+    document.getElementById('authTabSignup')?.addEventListener('click', () => {
+      authMode = 'signup';
+      document.getElementById('authTabSignup').className = 'py-1.5 rounded-lg bg-white text-indigo-700 shadow-sm text-xs font-bold transition';
+      document.getElementById('authTabLogin').className = 'py-1.5 rounded-lg text-slate-600 text-xs font-bold transition';
+      document.getElementById('authNameWrapper')?.classList.remove('hidden');
+      document.getElementById('authSubmitBtn').textContent = 'Create Gmail Account';
+      document.getElementById('authErrorMsg')?.classList.add('hidden');
+    });
+
+    document.getElementById('authSubmitBtn')?.addEventListener('click', () => {
+      const email = document.getElementById('authEmailInput')?.value.trim().toLowerCase() || '';
+      const pass = document.getElementById('authPasswordInput')?.value || '';
+      const name = document.getElementById('authNameInput')?.value.trim() || '';
+      const errEl = document.getElementById('authErrorMsg');
+
+      if (!email || !pass) {
+        errEl.textContent = 'Gmail ID aur Password dono zaroori hain!';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const users = getStoredUsers();
+      if (authMode === 'signup') {
+        if (users.find(u => u.email === email)) {
+          errEl.textContent = 'Yeh Gmail pehle se registered hai! Login karein.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        const newUser = { name: name || email.split('@')[0], email, pass, handle: '@' + email.split('@')[0], plan: 'CREATOR', credits: 50 };
+        users.push(newUser);
+        saveStoredUsers(users);
+        state.user = newUser;
+        updateCreditsUI();
+        document.getElementById('authModal')?.classList.add('hidden');
+        showToast(`Welcome ${newUser.name}! 50 daily credits added.`);
+      } else {
+        const found = users.find(u => u.email === email && u.pass === pass);
+        if (!found) {
+          errEl.textContent = 'Galat Gmail ID ya Password!';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        state.user = found;
+        updateCreditsUI();
+        document.getElementById('authModal')?.classList.add('hidden');
+        showToast(`Welcome back ${found.name}!`);
+      }
+    });
+
+    document.getElementById('demoCreatorBtn')?.addEventListener('click', () => {
+      state.user = { name: 'MR.INDIAN X2A', handle: '@mrindianx2a', plan: 'PRO CREATOR', credits: 500 };
+      updateCreditsUI();
+      document.getElementById('authModal')?.classList.add('hidden');
+      showToast('Signed in as Demo Pro (@mrindianx2a)!');
+    });
+
+    // Playback Controls (Rewind, Play/Pause, Split, Delete)
+    document.getElementById('rewindBtn')?.addEventListener('click', () => {
+      state.currentTime = 0;
+      document.getElementById('currentTimeLabel').textContent = formatTime(0);
+      renderFrame(0);
+    });
+
+    document.getElementById('playPauseBtn')?.addEventListener('click', () => {
+      state.isPlaying = !state.isPlaying;
+      state.lastFrameTime = performance.now();
+      document.getElementById('playPauseBtn').textContent = state.isPlaying ? '⏸ Pause' : '▶ Play';
+    });
+
+    document.getElementById('splitClipBtn')?.addEventListener('click', () => {
+      const idx = state.clips.findIndex(c => c.id === state.selectedClipId);
+      if (idx === -1) return;
+      const orig = state.clips[idx];
+      if (orig.duration <= 1.2) return showToast('Clip bahut chhoti hai split ke liye!');
+      const half = Number((orig.duration / 2).toFixed(1));
+      orig.duration = half;
+      const copy = { ...orig, id: Date.now(), title: `${orig.title} (2)`, duration: half };
+      state.clips.splice(idx + 1, 0, copy);
+      renderTimeline();
+      showToast('Clip split into 2 parts!');
+    });
+
+    document.getElementById('deleteSelectedBtn')?.addEventListener('click', () => {
+      if (state.clips.length <= 1) return showToast('Kam se kam 1 clip timeline par honi chahiye!');
+      state.clips = state.clips.filter(c => c.id !== state.selectedClipId);
+      state.selectedClipId = state.clips[0].id;
+      renderTimeline();
+      renderFrame(state.currentTime);
+      showToast('Selected clip deleted!');
+    });
+
     document.querySelectorAll('.tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const target = btn.dataset.tab;
@@ -900,6 +1042,36 @@
         renderTimeline();
         renderFrame(state.currentTime);
       }
+    });
+
+    // Aspect Ratio Buttons (16:9 YouTube, 9:16 Reels, 1:1 Post)
+    document.querySelectorAll('.ratio-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const ratio = btn.dataset.ratio;
+        let width = 1280;
+        let height = 720;
+        if (ratio === '9:16') {
+          width = 720;
+          height = 1280;
+        } else if (ratio === '1:1') {
+          width = 1080;
+          height = 1080;
+        }
+        if (canvas) {
+          canvas.width = width;
+          canvas.height = height;
+        }
+        const resLabel = document.getElementById('canvasResLabel');
+        if (resLabel) resLabel.textContent = `${width} × ${height}`;
+
+        document.querySelectorAll('.ratio-btn').forEach(b => {
+          b.className = 'ratio-btn px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-bold';
+        });
+        btn.className = 'ratio-btn px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold';
+
+        renderFrame(state.currentTime);
+        showToast(`Canvas changed to ${ratio} (${width}×${height})`);
+      });
     });
 
     // Export Modal & WebM Download (Full Timeline Duration)
